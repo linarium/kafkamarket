@@ -1,0 +1,29 @@
+groups:
+  - name: kafka_alerts
+    rules:
+      - alert: KafkaBrokerDown
+        expr: up{job=~"kafka-.*-jmx"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kafka broker недоступен"
+          description: "JMX exporter для {{ $labels.instance }} (кластер {{ $labels.cluster }}) не отвечает более 1 минуты."
+
+      - alert: KafkaUnderReplicatedPartitions
+        expr: kafka_server_replicamanager_underreplicatedpartitions > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Недореплицированные партиции Kafka"
+          description: "Брокер {{ $labels.instance }} имеет {{ $value }} недореплицированных партиций."
+
+      - alert: KafkaOfflinePartitions
+        expr: kafka_controller_kafkacontroller_offlinepartitionscount > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Offline партиции Kafka"
+          description: "Обнаружено {{ $value }} offline партиций в кластере."

@@ -1,0 +1,11 @@
+{
+  "name": "file-sink-filtered-products",
+  "config": {
+    "connector.class": "org.apache.kafka.connect.file.FileStreamSinkConnector",
+    "tasks.max": "1",
+    "topics": "shop.products.filtered",
+    "file": "/data/debug/filtered_products.log",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+  }
+}

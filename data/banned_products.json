@@ -1,0 +1,5 @@
+{
+  "banned_product_ids": ["99999"],
+  "banned_names": ["оружие", "наркотики", "контрафакт"],
+  "banned_categories": ["Запрещённые товары"]
+}

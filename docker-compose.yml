@@ -1,0 +1,368 @@
+x-kafka-primary-env: &kafka-primary-env
+  KAFKA_ZOOKEEPER_CONNECT: zookeeper-primary:2181
+  KAFKA_HEAP_OPTS: "-Xmx384M -Xms384M"
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,SSL:SSL
+  KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_MIN_INSYNC_REPLICAS: 2
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+  KAFKA_AUTHORIZER_CLASS_NAME: kafka.security.authorizer.AclAuthorizer
+  KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "true"
+  KAFKA_SUPER_USERS: User:admin;User:ANONYMOUS
+  KAFKA_JMX_PORT: 9999
+  KAFKA_SSL_KEYSTORE_FILENAME: kafka-primary-1.keystore.jks
+  KAFKA_SSL_KEYSTORE_CREDENTIALS: keystore.creds
+  KAFKA_SSL_KEY_CREDENTIALS: key.creds
+  KAFKA_SSL_TRUSTSTORE_FILENAME: kafka-primary-1.truststore.jks
+  KAFKA_SSL_TRUSTSTORE_CREDENTIALS: truststore.creds
+  KAFKA_SSL_CLIENT_AUTH: none
+  KAFKA_OPTS: "-javaagent:/opt/jmx/jmx_prometheus_javaagent.jar=7071:/opt/jmx/kafka-jmx-config.yml"
+
+x-kafka-secondary-env: &kafka-secondary-env
+  KAFKA_ZOOKEEPER_CONNECT: zookeeper-secondary:2181
+  KAFKA_HEAP_OPTS: "-Xmx384M -Xms384M"
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+  KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_MIN_INSYNC_REPLICAS: 2
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+  KAFKA_JMX_PORT: 9999
+  KAFKA_OPTS: "-javaagent:/opt/jmx/jmx_prometheus_javaagent.jar=7071:/opt/jmx/kafka-jmx-config.yml"
+
+services:
+  # ==================== PRIMARY KAFKA CLUSTER ====================
+  zookeeper-primary:
+    image: confluentinc/cp-zookeeper:7.6.1
+    hostname: zookeeper-primary
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      KAFKA_JMX_PORT: 9998
+      KAFKA_OPTS: "-javaagent:/opt/jmx/jmx_prometheus_javaagent.jar=7072:/opt/jmx/zookeeper-jmx-config.yml"
+    volumes:
+      - ./config/jmx-exporter:/opt/jmx
+      - ./config/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx/jmx_prometheus_javaagent.jar:ro
+
+  kafka-primary-1:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka-primary-1
+    restart: unless-stopped
+    depends_on:
+      - zookeeper-primary
+    ports:
+      - "9092:9092"
+      - "9095:9095"
+    environment:
+      <<: *kafka-primary-env
+      KAFKA_BROKER_ID: 1
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092,SSL://0.0.0.0:9095
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-primary-1:29092,PLAINTEXT_HOST://localhost:9092,SSL://localhost:9095
+    volumes:
+      - ./certs:/etc/kafka/secrets
+      - ./config/jmx-exporter:/opt/jmx
+      - ./config/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx/jmx_prometheus_javaagent.jar:ro
+
+  kafka-primary-2:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka-primary-2
+    restart: unless-stopped
+    depends_on:
+      - zookeeper-primary
+    ports:
+      - "9093:9093"
+      - "9096:9096"
+    environment:
+      <<: *kafka-primary-env
+      KAFKA_BROKER_ID: 2
+      KAFKA_SSL_KEYSTORE_FILENAME: kafka-primary-2.keystore.jks
+      KAFKA_SSL_TRUSTSTORE_FILENAME: kafka-primary-2.truststore.jks
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29093,PLAINTEXT_HOST://0.0.0.0:9093,SSL://0.0.0.0:9096
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-primary-2:29093,PLAINTEXT_HOST://localhost:9093,SSL://localhost:9096
+    volumes:
+      - ./certs:/etc/kafka/secrets
+      - ./config/jmx-exporter:/opt/jmx
+      - ./config/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx/jmx_prometheus_javaagent.jar:ro
+
+  kafka-primary-3:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka-primary-3
+    restart: unless-stopped
+    depends_on:
+      - zookeeper-primary
+    ports:
+      - "9094:9094"
+      - "9097:9097"
+    environment:
+      <<: *kafka-primary-env
+      KAFKA_BROKER_ID: 3
+      KAFKA_SSL_KEYSTORE_FILENAME: kafka-primary-3.keystore.jks
+      KAFKA_SSL_TRUSTSTORE_FILENAME: kafka-primary-3.truststore.jks
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29094,PLAINTEXT_HOST://0.0.0.0:9094,SSL://0.0.0.0:9097
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-primary-3:29094,PLAINTEXT_HOST://localhost:9094,SSL://localhost:9097
+    volumes:
+      - ./certs:/etc/kafka/secrets
+      - ./config/jmx-exporter:/opt/jmx
+      - ./config/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx/jmx_prometheus_javaagent.jar:ro
+
+  # ==================== SECONDARY KAFKA CLUSTER ====================
+  zookeeper-secondary:
+    image: confluentinc/cp-zookeeper:7.6.1
+    hostname: zookeeper-secondary
+    ports:
+      - "2182:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka-secondary-1:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka-secondary-1
+    restart: unless-stopped
+    depends_on:
+      - zookeeper-secondary
+    ports:
+      - "9192:9192"
+    environment:
+      <<: *kafka-secondary-env
+      KAFKA_BROKER_ID: 11
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29192,PLAINTEXT_HOST://0.0.0.0:9192
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-secondary-1:29192,PLAINTEXT_HOST://localhost:9192
+    volumes:
+      - ./config/jmx-exporter:/opt/jmx
+      - ./config/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx/jmx_prometheus_javaagent.jar:ro
+
+  kafka-secondary-2:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka-secondary-2
+    restart: unless-stopped
+    depends_on:
+      - zookeeper-secondary
+    ports:
+      - "9193:9193"
+    environment:
+      <<: *kafka-secondary-env
+      KAFKA_BROKER_ID: 12
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29193,PLAINTEXT_HOST://0.0.0.0:9193
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-secondary-2:29193,PLAINTEXT_HOST://localhost:9193
+    volumes:
+      - ./config/jmx-exporter:/opt/jmx
+      - ./config/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx/jmx_prometheus_javaagent.jar:ro
+
+  kafka-secondary-3:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka-secondary-3
+    restart: unless-stopped
+    depends_on:
+      - zookeeper-secondary
+    ports:
+      - "9194:9194"
+    environment:
+      <<: *kafka-secondary-env
+      KAFKA_BROKER_ID: 13
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29194,PLAINTEXT_HOST://0.0.0.0:9194
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-secondary-3:29194,PLAINTEXT_HOST://localhost:9194
+    volumes:
+      - ./config/jmx-exporter:/opt/jmx
+      - ./config/jmx-exporter/jmx_prometheus_javaagent.jar:/opt/jmx/jmx_prometheus_javaagent.jar:ro
+
+  # ==================== MIRROR MAKER 2 ====================
+  mirror-maker:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: mirror-maker
+    restart: unless-stopped
+    depends_on:
+      - kafka-primary-1
+      - kafka-secondary-1
+    command: >
+      bash -c "
+        echo 'Waiting for Kafka clusters...' &&
+        cub kafka-ready -b kafka-primary-1:29092 1 120 &&
+        cub kafka-ready -b kafka-secondary-1:29192 1 120 &&
+        connect-mirror-maker /etc/kafka/mm2.properties
+      "
+    volumes:
+      - ./config/mirror-maker/mm2.properties:/etc/kafka/mm2.properties:ro
+
+  # ==================== KAFKA INIT (topics + ACL) ====================
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.1
+    depends_on:
+      - kafka-primary-1
+      - kafka-secondary-1
+    volumes:
+      - ./scripts:/scripts:ro
+    entrypoint: ["/bin/bash", "/scripts/create-topics.sh"]
+    restart: "no"
+
+  kafka-acl-init:
+    image: confluentinc/cp-kafka:7.6.1
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./scripts:/scripts:ro
+    entrypoint: ["/bin/bash", "/scripts/setup-acls.sh"]
+    restart: "no"
+
+  # ==================== KAFKA CONNECT ====================
+  kafka-connect:
+    image: confluentinc/cp-kafka-connect:7.6.1
+    hostname: kafka-connect
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    ports:
+      - "8083:8083"
+    environment:
+      CONNECT_BOOTSTRAP_SERVERS: kafka-primary-1:29092,kafka-primary-2:29093,kafka-primary-3:29094
+      CONNECT_REST_PORT: 8083
+      CONNECT_GROUP_ID: connect-cluster
+      CONNECT_CONFIG_STORAGE_TOPIC: connect-configs
+      CONNECT_OFFSET_STORAGE_TOPIC: connect-offsets
+      CONNECT_STATUS_STORAGE_TOPIC: connect-status
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 3
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 3
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 3
+      CONNECT_KEY_CONVERTER: org.apache.kafka.connect.storage.StringConverter
+      CONNECT_VALUE_CONVERTER: org.apache.kafka.connect.storage.StringConverter
+      CONNECT_PLUGIN_PATH: /usr/share/java,/usr/share/confluent-hub-components
+      CONNECT_REST_ADVERTISED_HOST_NAME: kafka-connect
+    volumes:
+      - ./data/debug:/data/debug
+      - ./config/connect:/config/connect:ro
+
+  connect-init:
+    image: curlimages/curl:8.5.0
+    depends_on:
+      - kafka-connect
+    volumes:
+      - ./config/connect:/config/connect:ro
+    entrypoint: >
+      /bin/sh -c "
+        echo 'Waiting for Kafka Connect...' &&
+        until curl -sf http://kafka-connect:8083/; do sleep 3; done &&
+        curl -sf -X POST -H 'Content-Type: application/json' \
+          -d @/config/connect/file-sink-connector.json \
+          http://kafka-connect:8083/connectors &&
+        echo 'File sink connector registered'
+      "
+    restart: "no"
+
+  # ==================== POSTGRESQL ====================
+  postgres:
+    image: postgres:16-alpine
+    hostname: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: marketplace
+      POSTGRES_USER: marketplace
+      POSTGRES_PASSWORD: marketplace123
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  # ==================== HDFS (Hadoop) ====================
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    hostname: namenode
+    ports:
+      - "9870:9870"
+      - "8020:8020"
+    environment:
+      CLUSTER_NAME: marketplace
+    volumes:
+      - namenode-data:/hadoop/dfs/name
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    hostname: datanode
+    depends_on:
+      - namenode
+    environment:
+      SERVICE_PRECONDITION: namenode:9870
+    volumes:
+      - datanode-data:/hadoop/dfs/data
+
+  # ==================== SPARK ====================
+  spark-master:
+    image: bde2020/spark-master:3.3.0-hadoop3.3
+    hostname: spark-master
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+    environment:
+      INIT_DAEMON_STEP: setup_spark
+    volumes:
+      - ./analytics:/opt/analytics:ro
+
+  spark-worker:
+    image: bde2020/spark-worker:3.3.0-hadoop3.3
+    hostname: spark-worker
+    depends_on:
+      - spark-master
+    environment:
+      SPARK_MASTER: spark://spark-master:7077
+    volumes:
+      - ./analytics:/opt/analytics:ro
+
+  # ==================== MONITORING ====================
+  prometheus:
+    image: prom/prometheus:v2.51.2
+    hostname: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./config/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    hostname: alertmanager
+    ports:
+      - "9091:9093"
+    volumes:
+      - ./config/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  alertmanager-webhook:
+    image: python:3.12-slim
+    hostname: alertmanager-webhook
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./services/alert_webhook.py:/app/alert_webhook.py:ro
+    command: >
+      bash -c "pip install flask -q && python /app/alert_webhook.py"
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    hostname: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  postgres-data:
+  namenode-data:
+  datanode-data:
+  prometheus-data:
+  grafana-data:

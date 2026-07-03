@@ -1,0 +1,10 @@
+startDelaySeconds: 0
+ssl: false
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+rules:
+  - pattern: "org.apache.ZooKeeperService<name0=ReplicatedServer_id(\\d+)><>(\\w+)"
+    name: zookeeper_$2
+    labels:
+      replicaId: "$1"
+    type: GAUGE
